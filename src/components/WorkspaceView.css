@@ -1,0 +1,84 @@
+.workspace-view {
+  min-height: 100vh;
+  width: 100%;
+  background-color: #535bf2;
+  animation: fadeIn 0.5s ease;
+}
+
+.workspace-main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 40px 30px;
+  animation: slideUp 0.6s ease;
+}
+
+.image-container {
+  display: flex;
+  justify-content: center;
+  animation: fadeIn 0.8s ease;
+}
+
+.generated-image {
+  max-width: 100%;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s ease;
+}
+
+.generated-image:hover {
+  transform: scale(1.02);
+}
+
+.workspace-error {
+  color: #ff6b6b;
+  background-color: rgba(255, 255, 255, 0.9);
+  padding: 15px 25px;
+  border-radius: 8px;
+  font-family: monospace;
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.loading-placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+.loading-placeholder p {
+  color: white;
+  font-size: 1.5em;
+  font-family: monospace;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
