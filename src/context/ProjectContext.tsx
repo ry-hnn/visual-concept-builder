@@ -1,21 +1,9 @@
-import React, { createContext, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import type { ConceptNode, Refinement, Project } from '../types';
 import { useImageGeneration } from '../hooks/useImageGeneration';
 import { buildRefinedPrompt } from '../utils/promptUtils';
-
-interface ProjectContextType {
-  project: Project | null;
-  currentNodeId: string | null;
-  createProject: (name: string) => void;
-  addNode: (node: ConceptNode) => void;
-  addRefinement: (nodeId: string, refinement: Refinement) => void;
-  createChildNode: (parentId: string, refinementText: string) => Promise<void>;
-  setCurrentNode: (nodeId: string) => void;
-  getNode: (nodeId: string) => ConceptNode | undefined;
-  getCurrentNode: () => ConceptNode | undefined;
-}
-
-const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
+import { ProjectContext } from './ProjectContext';
+import type { ProjectContextType } from './ProjectContext';
 
 
 

@@ -10,18 +10,18 @@ export const useImageGeneration = () => {
     setError(null);
     try {
       // Check if API key is set, otherwise mock the response
-      const apiKey = import.meta.env.VITE_REPLICATE_API_TOKEN;
-      console.log('API Key present:', !!apiKey); // Debug log
+      const apiKey = import.meta.env.VITE_HF_API_TOKEN;
+      console.log('HuggingFace API Key present:', !!apiKey); // Debug log
       let imageUrl: string;
 
       if (!apiKey) {
-        console.log('Using placeholder image - no API key found');
+        console.log('Using placeholder image - no HuggingFace API key found');
         // Mock response for demo purposes
         await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate delay
         imageUrl = `https://picsum.photos/512/512?random=${Date.now()}`; // Placeholder image
       } else {
-        console.log('Using Replicate API');
-        imageUrl = await generateImage({ prompt });
+        console.log('Using HuggingFace API');
+        imageUrl = await generateImage(prompt);
       }
 
       return imageUrl;
