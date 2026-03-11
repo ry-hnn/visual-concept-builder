@@ -20,7 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="workspace-header">
       <div className="header-content">
         <h1 className="header-title" onClick={onNewConcept} style={{ cursor: onNewConcept ? 'pointer' : 'default' }}>
-          INNOV8IVE
+          INNOVATE
         </h1>
         <form onSubmit={onGenerate} className="header-form">
           <input

@@ -1,5 +1,6 @@
 import React from 'react';
 import './LandingView.css';
+import { PromptTips } from './PromptTips';
 
 interface LandingViewProps {
   prompt: string;
@@ -7,6 +8,8 @@ interface LandingViewProps {
   onGenerate: (e: React.FormEvent) => void;
   isLoading: boolean;
   error: string | null;
+  isDarkMode: boolean;
+  onToggleTheme: () => void;
 }
 
 export const LandingView: React.FC<LandingViewProps> = ({
@@ -15,11 +18,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
   onGenerate,
   isLoading,
   error,
+  isDarkMode,
+  onToggleTheme,
 }) => {
   return (
-    <div className="landing-view">
+    <div className={`landing-view ${isDarkMode ? '' : 'light-mode'}`}>
+      <button className="theme-toggle" onClick={onToggleTheme} title="Toggle dark/light mode" />
       <div className="landing-content">
-        <h1 className="landing-title">INNOV8IVE</h1>
+        <h1 className="landing-title">INNOVATE</h1>
         <form onSubmit={onGenerate} className="landing-form">
           <input
             type="text"
@@ -34,7 +40,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
           </button>
         </form>
         {error && <p className="error-message">{error}</p>}
+        <PromptTips />
       </div>
     </div>
   );
 };
+
