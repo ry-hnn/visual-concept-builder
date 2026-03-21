@@ -18,8 +18,8 @@ const apiServerPlugin = (): Plugin => {
 
         (async () => {
           try {
-            const HF_API_URL = env.VITE_HF_API_URL || 'https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0';
-            const HF_TOKEN = env.VITE_HF_API_TOKEN;
+            const HF_API_URL = env.HF_API_URL || env.VITE_HF_API_URL || 'https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0';
+            const HF_TOKEN = env.HF_API_TOKEN || env.VITE_HF_API_TOKEN;
 
             if (!HF_TOKEN) {
               res.writeHead(500, { 'Content-Type': 'application/json' });
