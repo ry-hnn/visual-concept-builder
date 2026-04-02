@@ -22,6 +22,7 @@ function App() {
   const [prompt, setPrompt] = useState('')
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null)
   const [isDarkMode, setIsDarkMode] = useState(getInitialTheme)
+  const [targetSize, setTargetSize] = useState<{ width: number; height: number } | undefined>()
   const { generate, isLoading, error } = useImageGeneration()
 
   const handleToggleTheme = () => {
@@ -33,19 +34,24 @@ function App() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (prompt.trim()) {
-      const imageUrl = await generate(prompt)
+      const imageUrl = await generate(prompt, targetSize)
       if (imageUrl) {
         setGeneratedImageUrl(imageUrl)
-        // Transition to workspace view after first generation
         setView('workspace')
       }
     }
+  }
+
+  const handleStyleApplied = (extractedPrompt: string, size: { width: number; height: number }) => {
+    setPrompt(extractedPrompt)
+    setTargetSize(size)
   }
 
   const handleNewConcept = () => {
     setView('landing')
     setPrompt('')
     setGeneratedImageUrl(null)
+    setTargetSize(undefined)
   }
 
   return (
@@ -59,6 +65,7 @@ function App() {
           error={error}
           isDarkMode={isDarkMode}
           onToggleTheme={handleToggleTheme}
+          onStyleApplied={handleStyleApplied}
         />
       ) : (
         <WorkspaceView
@@ -76,4 +83,3 @@ function App() {
 }
 
 export default App
-

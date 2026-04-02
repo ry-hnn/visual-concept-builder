@@ -5,11 +5,14 @@ export const useImageGeneration = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const generate = async (prompt: string): Promise<string | null> => {
+  const generate = async (
+    prompt: string,
+    size?: { width: number; height: number }
+  ): Promise<string | null> => {
     setIsLoading(true);
     setError(null);
     try {
-      const imageUrl = await generateImage(prompt);
+      const imageUrl = await generateImage(prompt, size);
       return imageUrl;
     } catch (err) {
       console.error('Image generation error:', err);

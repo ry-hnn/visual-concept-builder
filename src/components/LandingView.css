@@ -88,6 +88,12 @@
   border: none;
   font-family: monospace;
   transition: all 0.3s ease;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.5;
+  min-height: 56px;
+  box-sizing: border-box;
+  display: block;
 }
 
 .landing-input:focus {
@@ -123,6 +129,102 @@
   padding: 10px 20px;
   border-radius: 8px;
   font-family: monospace;
+}
+
+/* Style-active input highlight */
+.landing-input.style-active-input {
+  outline: 2px solid rgba(140, 100, 255, 0.45);
+  outline-offset: 2px;
+}
+
+/* Style DNA active badge */
+.style-active-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: monospace;
+  font-size: 0.78em;
+  color: rgba(200, 180, 255, 0.85);
+  background: rgba(140, 100, 255, 0.1);
+  border: 1px solid rgba(140, 100, 255, 0.25);
+  border-radius: 20px;
+  padding: 5px 12px 5px 10px;
+}
+
+.style-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(160, 130, 255, 0.9);
+  flex-shrink: 0;
+  box-shadow: 0 0 6px rgba(160, 130, 255, 0.6);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+
+.style-active-clear {
+  background: none;
+  border: none;
+  color: rgba(200, 180, 255, 0.5);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  line-height: 1;
+  margin-left: 2px;
+  transition: color 0.15s;
+}
+
+.style-active-clear:hover { color: rgba(200, 180, 255, 1); }
+
+.light-mode .style-active-badge {
+  color: rgba(100, 60, 200, 0.9);
+  background: rgba(100, 60, 200, 0.07);
+  border-color: rgba(100, 60, 200, 0.2);
+}
+.light-mode .style-active-dot {
+  background: rgba(100, 60, 200, 0.85);
+  box-shadow: 0 0 6px rgba(100, 60, 200, 0.4);
+}
+.light-mode .style-active-clear { color: rgba(100, 60, 200, 0.45); }
+.light-mode .style-active-clear:hover { color: rgba(100, 60, 200, 0.9); }
+.light-mode .landing-input.style-active-input {
+  outline-color: rgba(100, 60, 200, 0.4);
+}
+
+.style-dna-toggle {
+  padding: 7px 18px;
+  border-radius: 20px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.5);
+  font-family: monospace;
+  font-size: 0.82em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  letter-spacing: 0.04em;
+}
+
+.style-dna-toggle:hover,
+.style-dna-toggle.active {
+  border-color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.light-mode .style-dna-toggle {
+  border-color: rgba(0, 0, 0, 0.2);
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.light-mode .style-dna-toggle:hover,
+.light-mode .style-dna-toggle.active {
+  border-color: rgba(0, 0, 0, 0.45);
+  color: rgba(0, 0, 0, 0.75);
+  background: rgba(0, 0, 0, 0.04);
 }
 
 @keyframes fadeIn {
