@@ -1,0 +1,496 @@
+/* ── StyleExtractor (upload panel) ─────────────────────────────────────────── */
+
+.style-extractor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+}
+
+/* Upload zone */
+.upload-zone {
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 12px;
+  padding: 18px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upload-zone:hover,
+.upload-zone.drag-over {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.upload-zone.has-files {
+  padding: 10px 12px;
+  justify-content: flex-start;
+}
+
+.upload-hint {
+  font-family: monospace;
+  font-size: 0.8em;
+  color: rgba(255, 255, 255, 0.38);
+  text-align: center;
+}
+
+.file-input-hidden { display: none; }
+
+/* Thumbnails */
+.thumbnail-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.thumbnail-wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+}
+
+.thumbnail {
+  width: 54px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+}
+
+.thumb-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: white;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.15s;
+  line-height: 1;
+}
+
+.thumb-remove:hover { background: rgba(200, 60, 60, 0.85); }
+
+.thumbnail-add {
+  width: 54px;
+  height: 54px;
+  border-radius: 8px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+
+.thumbnail-add:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* Controls row */
+.extractor-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.preset-select {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.72);
+  font-family: monospace;
+  font-size: 0.78em;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.preset-select option {
+  background: #1c1c1c;
+  color: white;
+}
+
+.extract-button {
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: white;
+  font-family: monospace;
+  font-size: 0.8em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.extract-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.03);
+}
+
+.extract-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.extractor-error {
+  color: #ff6b6b;
+  font-family: monospace;
+  font-size: 0.8em;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin: 0;
+}
+
+.reopen-modal-btn {
+  font-family: monospace;
+  font-size: 0.78em;
+  color: rgba(255, 255, 255, 0.5);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  transition: color 0.15s;
+}
+
+.reopen-modal-btn:hover { color: rgba(255, 255, 255, 0.85); }
+
+/* ── DNA Modal ──────────────────────────────────────────────────────────────── */
+
+.dna-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn 0.2s ease;
+}
+
+.dna-modal {
+  background: #171717;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 18px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);
+  animation: slideUp 0.25s ease;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Modal header */
+.dna-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.dna-modal-title {
+  font-family: monospace;
+  font-size: 1.15em;
+  font-weight: 700;
+  color: white;
+  margin: 0 0 4px;
+  letter-spacing: 0.04em;
+}
+
+.dna-modal-subtitle {
+  font-family: monospace;
+  font-size: 0.78em;
+  color: rgba(255, 255, 255, 0.38);
+  margin: 0;
+}
+
+.dna-modal-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+  line-height: 1;
+}
+
+.dna-modal-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+}
+
+/* Modal body — scrollable */
+.dna-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.12) transparent;
+}
+
+.dna-modal-body::-webkit-scrollbar { width: 4px; }
+.dna-modal-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+
+/* Sections */
+.dna-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dna-section-label {
+  font-family: monospace;
+  font-size: 0.68em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* Color swatches */
+.dna-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dna-swatch-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.dna-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.dna-swatch-name {
+  font-family: monospace;
+  font-size: 0.58em;
+  color: rgba(255, 255, 255, 0.35);
+  max-width: 48px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 2-column grid */
+.dna-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* Chips */
+.dna-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.dna-chip {
+  font-family: monospace;
+  font-size: 0.74em;
+  color: rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 3px 10px;
+  line-height: 1.4;
+}
+
+.dna-chip-accent {
+  color: rgba(200, 180, 255, 0.8);
+  background: rgba(140, 100, 255, 0.1);
+  border-color: rgba(140, 100, 255, 0.2);
+}
+
+/* Detail text */
+.dna-detail-text {
+  font-family: monospace;
+  font-size: 0.8em;
+  color: rgba(255, 255, 255, 0.62);
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* Specs row */
+.dna-specs-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dna-spec-pill {
+  font-family: monospace;
+  font-size: 0.76em;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+
+/* Full prompt box */
+.dna-prompt-section { gap: 8px; }
+
+.dna-prompt-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.dna-prompt-text {
+  font-family: monospace;
+  font-size: 0.78em;
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.6;
+  margin: 0;
+  word-break: break-word;
+}
+
+/* Modal footer */
+.dna-modal-footer {
+  padding: 16px 24px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dna-next-steps {
+  font-family: monospace;
+  font-size: 0.78em;
+  color: rgba(255, 255, 255, 0.4);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.dna-modal-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.dna-apply-btn {
+  padding: 11px 24px;
+  border-radius: 12px;
+  background: white;
+  color: black;
+  border: none;
+  font-family: monospace;
+  font-size: 0.88em;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s;
+  letter-spacing: 0.01em;
+}
+
+.dna-apply-btn:hover { transform: scale(1.03); }
+
+.dna-discard-btn {
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: monospace;
+  font-size: 0.85em;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.dna-discard-btn:hover {
+  color: rgba(255, 255, 255, 0.75);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ── Light mode overrides ─────────────────────────────────────────────────── */
+
+.light-mode .upload-zone {
+  border-color: rgba(0, 0, 0, 0.18);
+}
+.light-mode .upload-zone:hover,
+.light-mode .upload-zone.drag-over {
+  border-color: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.03);
+}
+.light-mode .upload-hint { color: rgba(0, 0, 0, 0.32); }
+.light-mode .preset-select {
+  background: rgba(0, 0, 0, 0.05);
+  border-color: rgba(0, 0, 0, 0.13);
+  color: rgba(0, 0, 0, 0.65);
+}
+.light-mode .preset-select option {
+  background: #f5f5f5;
+  color: #333;
+}
+.light-mode .extract-button {
+  background: rgba(0, 0, 0, 0.07);
+  border-color: rgba(0, 0, 0, 0.13);
+  color: #333;
+}
+.light-mode .extract-button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.13);
+}
+.light-mode .thumbnail-add {
+  border-color: rgba(0, 0, 0, 0.18);
+  color: rgba(0, 0, 0, 0.28);
+}
+.light-mode .reopen-modal-btn { color: rgba(0, 0, 0, 0.4); }
+.light-mode .reopen-modal-btn:hover { color: rgba(0, 0, 0, 0.75); }
+
+/* Light mode modal uses its own dark theme intentionally for readability */

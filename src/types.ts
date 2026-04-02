@@ -37,4 +37,16 @@ interface Project {
   updated: number;
 }
 
-export type { ConceptNode, Refinement, SavedElement, Project };
+interface StyleDNA {
+  colors: string[];
+  textures: string[];
+  composition: string;
+  lighting: string;
+  influences: string[];
+  full_prompt: string;
+  orientation: 'landscape' | 'portrait' | 'square';
+  target_size: { width: number; height: number };
+  aspect_ratio: '16:9' | '9:16' | '1:1';
+}
+
+export type { ConceptNode, Refinement, SavedElement, Project, StyleDNA };

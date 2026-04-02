@@ -6,7 +6,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 8;           // requests per window
 const RATE_WINDOW_MS = 60_000;  // 1 minute
-const MAX_PROMPT_LENGTH = 500;
+const MAX_PROMPT_LENGTH = 1000;
 const FETCH_TIMEOUT_MS = 45_000;
 
 function getClientIp(req: VercelRequest): string {
@@ -65,7 +65,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Input validation
-  const { prompt } = req.body || {};
+  const { prompt, width, height } = req.body || {};
   if (!prompt || typeof prompt !== 'string') {
     return res.status(400).json({ error: 'Prompt is required' });
   }
@@ -77,6 +77,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({
       error: `Prompt must be ${MAX_PROMPT_LENGTH} characters or fewer`,
     });
+  }
+
+  // Optional size validation (HF-friendly dimensions: 512–1536, multiples of 8)
+  let targetWidth: number | undefined;
+  let targetHeight: number | undefined;
+  if (width !== undefined || height !== undefined) {
+    const w = Number(width);
+    const h = Number(height);
+    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 256 || h < 256 || w > 1536 || h > 1536 || w % 8 !== 0 || h % 8 !== 0) {
+      return res.status(400).json({ error: 'Invalid size. Width and height must be integers between 256–1536 and multiples of 8.' });
+    }
+    targetWidth = w;
+    targetHeight = h;
   }
 
   // Credentials – prefer non-VITE_ vars (server-only). Falls back to VITE_ vars
@@ -101,7 +114,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         Authorization: `Bearer ${HF_TOKEN}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ inputs: trimmedPrompt }),
+      body: JSON.stringify({
+        inputs: trimmedPrompt,
+        ...(targetWidth && targetHeight ? { parameters: { width: targetWidth, height: targetHeight } } : {}),
+      }),
       signal: controller.signal,
     });
     clearTimeout(timeout);
