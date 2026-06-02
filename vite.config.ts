@@ -117,27 +117,11 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
 
       } else if (req.method === 'POST' && url.startsWith('/api/generate-image')) {
 
-        // Load environment variables
-        const env = loadEnv(server.config.mode, process.cwd(), '');
-
         (async () => {
           try {
-            const HF_API_URL = env.HF_API_URL || env.VITE_HF_API_URL || 'https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0';
-            const HF_TOKEN = env.HF_API_TOKEN || env.VITE_HF_API_TOKEN;
-
-            if (!HF_TOKEN) {
-              res.writeHead(500, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'HuggingFace API token not configured' }));
-              return;
-            }
-
-            // Read request body
             const buffers: Buffer[] = [];
-            for await (const chunk of req) {
-              buffers.push(chunk);
-            }
-            const body = Buffer.concat(buffers).toString();
-            const { prompt, width, height } = JSON.parse(body || '{}');
+            for await (const chunk of req) buffers.push(chunk);
+            const { prompt, width, height } = JSON.parse(Buffer.concat(buffers).toString() || '{}');
 
             if (!prompt) {
               res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -145,34 +129,20 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
               return;
             }
 
-            const hfResponse = await fetch(HF_API_URL, {
-              method: 'POST',
-              headers: {
-                'Authorization': `Bearer ${HF_TOKEN}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({
-                inputs: prompt,
-                ...(width && height ? { parameters: { width, height } } : {}),
-              })
-            });
+            const targetWidth = (width && height) ? width : 1024;
+            const targetHeight = (width && height) ? height : 1024;
+            const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}`;
 
-            if (!hfResponse.ok) {
-              const responseText = await hfResponse.text();
-              let errorData: Record<string, unknown> = {};
-              try {
-                errorData = JSON.parse(responseText);
-              } catch {
-                // Response is not JSON
-              }
-              res.writeHead(hfResponse.status, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: errorData.error || responseText || `API Error: ${hfResponse.status}` }));
+            const imageResponse = await fetch(pollinationsUrl);
+
+            if (!imageResponse.ok) {
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Image generation failed. Please try again.' }));
               return;
             }
 
-            const contentType = hfResponse.headers.get('content-type') || 'image/png';
-            const arrayBuffer = await hfResponse.arrayBuffer();
-
+            const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+            const arrayBuffer = await imageResponse.arrayBuffer();
             res.writeHead(200, { 'Content-Type': contentType });
             res.end(Buffer.from(arrayBuffer));
           } catch (error) {
