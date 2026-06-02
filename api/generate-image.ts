@@ -1,11 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 // ─── Rate Limiter (in-memory, per-instance) ───────────────────────────────────
-// Good enough for Vercel's warm-instance reuse. Upgrade to Upstash Redis
-// (@upstash/ratelimit) for distributed limits across cold starts.
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-const RATE_LIMIT = 8;           // requests per window
-const RATE_WINDOW_MS = 60_000;  // 1 minute
+const RATE_LIMIT = 8;
+const RATE_WINDOW_MS = 60_000;
 const MAX_PROMPT_LENGTH = 1000;
 const FETCH_TIMEOUT_MS = 45_000;
 
@@ -42,8 +40,6 @@ function setSecurityHeaders(res: VercelResponse): void {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setSecurityHeaders(res);
 
-  // CORS – set ALLOWED_ORIGIN in Vercel dashboard to your production URL.
-  // Falls back to '*' so it works without that var (still safe; token is server-only).
   const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
   const origin = req.headers.origin || '';
   const corsOrigin = allowedOrigin === '*' ? '*' : origin === allowedOrigin ? origin : '';
@@ -79,9 +75,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // Optional size validation (HF-friendly dimensions: 512–1536, multiples of 8)
-  let targetWidth: number | undefined;
-  let targetHeight: number | undefined;
+  // Optional size validation
+  let targetWidth = 1024;
+  let targetHeight = 1024;
   if (width !== undefined || height !== undefined) {
     const w = Number(width);
     const h = Number(height);
@@ -92,54 +88,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     targetHeight = h;
   }
 
-  // Credentials – prefer non-VITE_ vars (server-only). Falls back to VITE_ vars
-  // for backwards-compat, but set HF_API_TOKEN + HF_API_URL in Vercel dashboard
-  // and delete the VITE_-prefixed versions there to prevent client-bundle exposure.
-  const HF_API_URL = process.env.HF_API_URL || process.env.VITE_HF_API_URL;
-  const HF_TOKEN = process.env.HF_API_TOKEN || process.env.VITE_HF_API_TOKEN;
+  // Build Pollinations.AI URL — no API key required
+  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}`;
 
-  if (!HF_API_URL || !HF_TOKEN) {
-    console.error('[generate-image] HuggingFace env vars not configured');
-    return res.status(503).json({ error: 'Image generation service is temporarily unavailable' });
-  }
-  console.log('[generate-image] Using URL:', HF_API_URL);
-
-  // Fetch with timeout
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const hfResponse = await fetch(HF_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${HF_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        inputs: trimmedPrompt,
-        ...(targetWidth && targetHeight ? { parameters: { width: targetWidth, height: targetHeight } } : {}),
-      }),
-      signal: controller.signal,
-    });
+    const imageResponse = await fetch(pollinationsUrl, { signal: controller.signal });
     clearTimeout(timeout);
 
-    if (!hfResponse.ok) {
-      const hfErrorText = await hfResponse.text().catch(() => '');
-      console.error(`[generate-image] HF API error ${hfResponse.status}:`, hfErrorText);
-      if (hfResponse.status === 503) {
-        return res.status(503).json({
-          error: 'Model is warming up. Please try again in about 20 seconds.',
-        });
-      }
-      if (hfResponse.status === 401 || hfResponse.status === 403) {
-        return res.status(503).json({ error: 'Image generation service is temporarily unavailable' });
-      }
+    if (!imageResponse.ok) {
+      console.error(`[generate-image] Pollinations error ${imageResponse.status}`);
       return res.status(502).json({ error: 'Image generation failed. Please try again.' });
     }
 
-    const blob = await hfResponse.blob();
-    const arrayBuffer = await blob.arrayBuffer();
-    const contentType = hfResponse.headers.get('content-type') || 'image/png';
+    const arrayBuffer = await imageResponse.arrayBuffer();
+    const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
 
     return res
       .status(200)
@@ -152,8 +117,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(504).json({ error: 'Image generation timed out. Please try again.' });
     }
     console.error('[generate-image] Unhandled error:', error instanceof Error ? error.message : error);
-    console.error('[generate-image] HF_API_URL configured:', !!process.env.HF_API_URL || !!process.env.VITE_HF_API_URL);
-    console.error('[generate-image] HF_API_TOKEN configured:', !!process.env.HF_API_TOKEN || !!process.env.VITE_HF_API_TOKEN);
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
   }
 }
