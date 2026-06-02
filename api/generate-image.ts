@@ -102,6 +102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error('[generate-image] HuggingFace env vars not configured');
     return res.status(503).json({ error: 'Image generation service is temporarily unavailable' });
   }
+  console.log('[generate-image] Using URL:', HF_API_URL);
 
   // Fetch with timeout
   const controller = new AbortController();
@@ -123,13 +124,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     clearTimeout(timeout);
 
     if (!hfResponse.ok) {
-      // 503 = model loading; give the user a useful message without leaking internals
+      const hfErrorText = await hfResponse.text().catch(() => '');
+      console.error(`[generate-image] HF API error ${hfResponse.status}:`, hfErrorText);
       if (hfResponse.status === 503) {
         return res.status(503).json({
           error: 'Model is warming up. Please try again in about 20 seconds.',
         });
       }
-      console.error(`[generate-image] HF API error ${hfResponse.status}`);
+      if (hfResponse.status === 401 || hfResponse.status === 403) {
+        return res.status(503).json({ error: 'Image generation service is temporarily unavailable' });
+      }
       return res.status(502).json({ error: 'Image generation failed. Please try again.' });
     }
 
@@ -147,7 +151,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (error instanceof Error && error.name === 'AbortError') {
       return res.status(504).json({ error: 'Image generation timed out. Please try again.' });
     }
-    console.error('[generate-image] Unhandled error:', error);
+    console.error('[generate-image] Unhandled error:', error instanceof Error ? error.message : error);
+    console.error('[generate-image] HF_API_URL configured:', !!process.env.HF_API_URL || !!process.env.VITE_HF_API_URL);
+    console.error('[generate-image] HF_API_TOKEN configured:', !!process.env.HF_API_TOKEN || !!process.env.VITE_HF_API_TOKEN);
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
   }
 }
