@@ -132,7 +132,8 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
 
             const targetWidth = (width && height) ? width : 1024;
             const targetHeight = (width && height) ? height : 1024;
-            const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}&referrer=visual-concept-app.vercel.app`;
+            const seed = Math.floor(Math.random() * 2_147_483_647);
+            const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${seed}&referrer=visual-concept-app.vercel.app`;
 
             const pollinationsHeaders: Record<string, string> = {};
             if (env.POLLINATIONS_API_KEY) {

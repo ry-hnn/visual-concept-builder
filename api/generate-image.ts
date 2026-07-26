@@ -88,8 +88,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     targetHeight = h;
   }
 
-  // Build Pollinations.AI URL
-  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}&referrer=visual-concept-app.vercel.app`;
+  // Build Pollinations.AI URL — seed must fit in a 32-bit int (max 2147483647)
+  const seed = Math.floor(Math.random() * 2_147_483_647);
+  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${seed}&referrer=visual-concept-app.vercel.app`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
