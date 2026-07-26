@@ -88,18 +88,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     targetHeight = h;
   }
 
-  // Build Pollinations.AI URL — no API key required
-  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}`;
+  // Build Pollinations.AI URL
+  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}&referrer=visual-concept-app.vercel.app`;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
+  const pollinationsHeaders: Record<string, string> = {};
+  if (process.env.POLLINATIONS_API_KEY) {
+    pollinationsHeaders['Authorization'] = `Bearer ${process.env.POLLINATIONS_API_KEY}`;
+  }
+
   try {
-    const imageResponse = await fetch(pollinationsUrl, { signal: controller.signal });
+    const imageResponse = await fetch(pollinationsUrl, { signal: controller.signal, headers: pollinationsHeaders });
     clearTimeout(timeout);
 
     if (!imageResponse.ok) {
-      console.error(`[generate-image] Pollinations error ${imageResponse.status}`);
+      const bodyText = await imageResponse.text().catch(() => '<unreadable body>');
+      console.error(
+        `[generate-image] Pollinations error ${imageResponse.status} ${imageResponse.statusText} — url=${pollinationsUrl} body=${bodyText.slice(0, 500)}`
+      );
       return res.status(502).json({ error: 'Image generation failed. Please try again.' });
     }
 

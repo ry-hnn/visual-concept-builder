@@ -116,6 +116,7 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
         })();
 
       } else if (req.method === 'POST' && url.startsWith('/api/generate-image')) {
+        const env = loadEnv(server.config.mode, process.cwd(), '');
 
         (async () => {
           try {
@@ -131,11 +132,20 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
 
             const targetWidth = (width && height) ? width : 1024;
             const targetHeight = (width && height) ? height : 1024;
-            const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}`;
+            const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${Date.now()}&referrer=visual-concept-app.vercel.app`;
 
-            const imageResponse = await fetch(pollinationsUrl);
+            const pollinationsHeaders: Record<string, string> = {};
+            if (env.POLLINATIONS_API_KEY) {
+              pollinationsHeaders['Authorization'] = `Bearer ${env.POLLINATIONS_API_KEY}`;
+            }
+
+            const imageResponse = await fetch(pollinationsUrl, { headers: pollinationsHeaders });
 
             if (!imageResponse.ok) {
+              const bodyText = await imageResponse.text().catch(() => '<unreadable body>');
+              console.error(
+                `[generate-image] Pollinations error ${imageResponse.status} ${imageResponse.statusText} — url=${pollinationsUrl} body=${bodyText.slice(0, 500)}`
+              );
               res.writeHead(502, { 'Content-Type': 'application/json' });
               res.end(JSON.stringify({ error: 'Image generation failed. Please try again.' }));
               return;
