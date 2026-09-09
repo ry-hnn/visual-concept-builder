@@ -1,11 +1,32 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { fal, ApiError } from '@fal-ai/client';
+
+fal.config({ credentials: process.env.FAL_KEY });
+
+// Production model.
+const FLUX_PRO_MODEL = 'fal-ai/flux-pro/v1.1';
+
+// Cheaper/faster fallback for a future free-tier or preview mode. Not wired
+// to the UI yet — kept here so it's ready to switch on later. Unlike
+// flux-pro/v1.1, flux/schnell's schema accepts num_inference_steps and
+// guidance_scale.
+export const FLUX_SCHNELL_CONFIG = {
+  model: 'fal-ai/flux/schnell',
+  defaultInput: {
+    num_inference_steps: 28,
+    guidance_scale: 3.5,
+  },
+} as const;
 
 // ─── Rate Limiter (in-memory, per-instance) ───────────────────────────────────
+// Daily cap per IP to bound fal.ai spend. Resets on a rolling 24h window per IP,
+// not a shared clock boundary — an IP that generates at 11pm gets a new window
+// starting from that request, not at midnight.
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 8;
-const RATE_WINDOW_MS = 60_000;
+const RATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_PROMPT_LENGTH = 1000;
-const FETCH_TIMEOUT_MS = 45_000;
+const FETCH_TIMEOUT_MS = 60_000;
 
 function getClientIp(req: VercelRequest): string {
   const forwarded = req.headers['x-forwarded-for'];
@@ -55,8 +76,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const { allowed, retryAfter } = checkRateLimit(ip);
   if (!allowed) {
     res.setHeader('Retry-After', String(retryAfter));
+    const retryHours = Math.max(1, Math.ceil(retryAfter / 3600));
     return res.status(429).json({
-      error: `Rate limit reached. Please wait ${retryAfter}s before generating another image.`,
+      error: `Daily image generation limit reached. Please try again in about ${retryHours}h.`,
     });
   }
 
@@ -88,26 +110,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     targetHeight = h;
   }
 
-  // Build Pollinations.AI URL — seed must fit in a 32-bit int (max 2147483647)
-  const seed = Math.floor(Math.random() * 2_147_483_647);
-  const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(trimmedPrompt)}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${seed}&referrer=visual-concept-app.vercel.app`;
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
-  const pollinationsHeaders: Record<string, string> = {};
-  if (process.env.POLLINATIONS_API_KEY) {
-    pollinationsHeaders['Authorization'] = `Bearer ${process.env.POLLINATIONS_API_KEY}`;
-  }
-
   try {
-    const imageResponse = await fetch(pollinationsUrl, { signal: controller.signal, headers: pollinationsHeaders });
+    const result = await fal.subscribe(FLUX_PRO_MODEL, {
+      input: {
+        prompt: trimmedPrompt,
+        image_size: { width: targetWidth, height: targetHeight },
+        num_images: 1,
+        output_format: 'jpeg',
+      },
+      abortSignal: controller.signal,
+    });
+
+    const imageUrl = result?.data?.images?.[0]?.url;
+    if (!imageUrl) {
+      console.error('[generate-image] fal.ai returned no image:', JSON.stringify(result?.data).slice(0, 500));
+      return res.status(502).json({ error: 'Image generation failed. Please try again.' });
+    }
+
+    // Fetch the generated image bytes so the response contract (raw image
+    // blob) stays identical to what the frontend already expects.
+    const imageResponse = await fetch(imageUrl, { signal: controller.signal });
     clearTimeout(timeout);
 
     if (!imageResponse.ok) {
-      const bodyText = await imageResponse.text().catch(() => '<unreadable body>');
       console.error(
-        `[generate-image] Pollinations error ${imageResponse.status} ${imageResponse.statusText} — url=${pollinationsUrl} body=${bodyText.slice(0, 500)}`
+        `[generate-image] Failed to fetch fal.ai output ${imageResponse.status} ${imageResponse.statusText} — url=${imageUrl}`
       );
       return res.status(502).json({ error: 'Image generation failed. Please try again.' });
     }
@@ -122,9 +152,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .send(Buffer.from(arrayBuffer));
   } catch (error) {
     clearTimeout(timeout);
+
     if (error instanceof Error && error.name === 'AbortError') {
       return res.status(504).json({ error: 'Image generation timed out. Please try again.' });
     }
+
+    if (error instanceof ApiError) {
+      console.error(`[generate-image] fal.ai error ${error.status}:`, JSON.stringify(error.body).slice(0, 500));
+      if (error.status === 429) {
+        return res.status(502).json({ error: 'Image generation is busy right now. Please try again in a moment.' });
+      }
+      if (error.status === 422 || error.status === 400) {
+        return res.status(400).json({ error: 'Your prompt could not be processed. Try rephrasing it.' });
+      }
+      return res.status(502).json({ error: 'Image generation failed. Please try again.' });
+    }
+
     console.error('[generate-image] Unhandled error:', error instanceof Error ? error.message : error);
     return res.status(500).json({ error: 'An unexpected error occurred. Please try again.' });
   }

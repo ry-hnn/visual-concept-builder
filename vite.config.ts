@@ -2,11 +2,14 @@ import { defineConfig, loadEnv } from 'vite';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import Anthropic from '@anthropic-ai/sdk';
+import { fal } from '@fal-ai/client';
+
+const FLUX_PRO_MODEL = 'fal-ai/flux-pro/v1.1';
 
 // API Server Plugin using Vite's plugin system
 const apiServerPlugin = (): Plugin => {
   return {
-    name: 'huggingface-api',
+    name: 'image-api',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
       const url = req.url || '';
@@ -38,7 +41,7 @@ const apiServerPlugin = (): Plugin => {
 
             const SYSTEM_PROMPT = `You are a style extraction expert for an AI art app. Analyze the uploaded images as a mood board (multiple references for colors, textures, composition, lighting, and artistic influences).
 
-Extract the "style DNA" as a detailed text prompt for a Hugging Face text-to-image model (Stable Diffusion or FLUX). Include:
+Extract the "style DNA" as a detailed text prompt for a fal.ai FLUX text-to-image model. Include:
 1. Dominant color palette (5–8 hex codes or descriptive tones).
 2. Key textures/materials (e.g., oil paint brushstrokes, matte ceramic).
 3. Composition style (e.g., asymmetrical balance, rule of thirds).
@@ -48,7 +51,7 @@ Extract the "style DNA" as a detailed text prompt for a Hugging Face text-to-ima
 
 Also detect:
 - Dominant orientation: "landscape" (wider), "portrait" (taller), "square".
-- Recommended target_size using common HF-friendly resolutions:
+- Recommended target_size using common FLUX-friendly resolutions:
   landscape 16:9 → {"width": 1280, "height": 720}
   portrait 9:16  → {"width": 720, "height": 1280}
   square 1:1     → {"width": 1024, "height": 1024}
@@ -132,20 +135,36 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
 
             const targetWidth = (width && height) ? width : 1024;
             const targetHeight = (width && height) ? height : 1024;
-            const seed = Math.floor(Math.random() * 2_147_483_647);
-            const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.trim())}?width=${targetWidth}&height=${targetHeight}&model=flux&nologo=true&seed=${seed}&referrer=visual-concept-app.vercel.app`;
 
-            const pollinationsHeaders: Record<string, string> = {};
-            if (env.POLLINATIONS_API_KEY) {
-              pollinationsHeaders['Authorization'] = `Bearer ${env.POLLINATIONS_API_KEY}`;
+            if (!env.FAL_KEY) {
+              res.writeHead(503, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'FAL_KEY not configured' }));
+              return;
+            }
+            fal.config({ credentials: env.FAL_KEY });
+
+            const result = await fal.subscribe(FLUX_PRO_MODEL, {
+              input: {
+                prompt: prompt.trim(),
+                image_size: { width: targetWidth, height: targetHeight },
+                num_images: 1,
+                output_format: 'jpeg',
+              },
+            });
+
+            const imageUrl = result?.data?.images?.[0]?.url;
+            if (!imageUrl) {
+              console.error('[generate-image] fal.ai returned no image:', JSON.stringify(result?.data).slice(0, 500));
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Image generation failed. Please try again.' }));
+              return;
             }
 
-            const imageResponse = await fetch(pollinationsUrl, { headers: pollinationsHeaders });
+            const imageResponse = await fetch(imageUrl);
 
             if (!imageResponse.ok) {
-              const bodyText = await imageResponse.text().catch(() => '<unreadable body>');
               console.error(
-                `[generate-image] Pollinations error ${imageResponse.status} ${imageResponse.statusText} — url=${pollinationsUrl} body=${bodyText.slice(0, 500)}`
+                `[generate-image] Failed to fetch fal.ai output ${imageResponse.status} ${imageResponse.statusText} — url=${imageUrl}`
               );
               res.writeHead(502, { 'Content-Type': 'application/json' });
               res.end(JSON.stringify({ error: 'Image generation failed. Please try again.' }));

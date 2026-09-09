@@ -43,7 +43,7 @@ function setSecurityHeaders(res: VercelResponse): void {
 // ─── System Prompt ────────────────────────────────────────────────────────────
 const SYSTEM_PROMPT = `You are a style extraction expert for an AI art app. Analyze the uploaded images as a mood board (multiple references for colors, textures, composition, lighting, and artistic influences).
 
-Extract the "style DNA" as a detailed text prompt for a Hugging Face text-to-image model (Stable Diffusion or FLUX). Include:
+Extract the "style DNA" as a detailed text prompt for a fal.ai FLUX text-to-image model. Include:
 1. Dominant color palette (5–8 hex codes or descriptive tones).
 2. Key textures/materials (e.g., oil paint brushstrokes, matte ceramic).
 3. Composition style (e.g., asymmetrical balance, rule of thirds).
@@ -53,7 +53,7 @@ Extract the "style DNA" as a detailed text prompt for a Hugging Face text-to-ima
 
 Also detect:
 - Dominant orientation: "landscape" (wider), "portrait" (taller), "square".
-- Recommended target_size using common HF-friendly resolutions:
+- Recommended target_size using common FLUX-friendly resolutions:
   landscape 16:9 → {"width": 1280, "height": 720}
   portrait 9:16  → {"width": 720, "height": 1280}
   square 1:1     → {"width": 1024, "height": 1024}
