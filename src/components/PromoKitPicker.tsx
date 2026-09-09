@@ -10,38 +10,17 @@ interface PromoKitPickerProps {
 
 export const PromoKitPicker: React.FC<PromoKitPickerProps> = ({ masterImageBlob }) => {
   const [templateKey, setTemplateKey] = useState<PromoTemplateKey | null>(null);
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
-  const [tagline, setTagline] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultUrl, setResultUrl] = useState<string | null>(null);
 
-  const selectedTemplate = PROMO_TEMPLATES.find((t) => t.key === templateKey) ?? null;
-  const needsText = selectedTemplate !== null && selectedTemplate.key !== 'kindle-thumbnail';
-
-  const handleSelectTemplate = (key: PromoTemplateKey) => {
+  const handleSelectTemplate = async (key: PromoTemplateKey) => {
     setTemplateKey(key);
     setResultUrl(null);
     setError(null);
-  };
-
-  const handleGenerate = async () => {
-    if (!templateKey) return;
-    if (needsText && (!title.trim() || !author.trim())) {
-      setError('Title and author are required.');
-      return;
-    }
     setIsLoading(true);
-    setError(null);
     try {
-      const url = await compositePromoImage(
-        masterImageBlob,
-        templateKey,
-        title.trim(),
-        author.trim(),
-        tagline.trim() || undefined
-      );
+      const url = await compositePromoImage(masterImageBlob, key);
       setResultUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to generate promo image');
@@ -62,6 +41,7 @@ export const PromoKitPicker: React.FC<PromoKitPickerProps> = ({ masterImageBlob 
             type="button"
             className={`promo-template-button ${templateKey === t.key ? 'active' : ''}`}
             onClick={() => handleSelectTemplate(t.key)}
+            disabled={isLoading}
           >
             <span className="promo-template-label">{t.label}</span>
             <span className="promo-template-dims">
@@ -71,41 +51,7 @@ export const PromoKitPicker: React.FC<PromoKitPickerProps> = ({ masterImageBlob 
         ))}
       </div>
 
-      {templateKey && needsText && (
-        <div className="promo-text-fields">
-          <input
-            type="text"
-            placeholder="Book title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={200}
-            className="promo-text-input"
-          />
-          <input
-            type="text"
-            placeholder="Author name"
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            maxLength={150}
-            className="promo-text-input"
-          />
-          <input
-            type="text"
-            placeholder="Tagline (optional)"
-            value={tagline}
-            onChange={(e) => setTagline(e.target.value)}
-            maxLength={200}
-            className="promo-text-input"
-          />
-        </div>
-      )}
-
-      {templateKey && (
-        <button type="button" onClick={handleGenerate} disabled={isLoading} className="promo-generate-button">
-          {isLoading ? 'Generating…' : 'Generate Promo Image'}
-        </button>
-      )}
-
+      {isLoading && <p className="promo-status">Generating…</p>}
       {error && <p className="promo-error">{error}</p>}
 
       {resultUrl && (
