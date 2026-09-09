@@ -107,9 +107,9 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setCurrentNodeId(childNode.id);
 
     // Trigger image generation for childNode
-    const imageUrl = await generate(childNode.prompt);
-    if (imageUrl) {
-      const updatedNode = { ...childNode, imageUrl, status: 'complete' as const };
+    const result = await generate(childNode.prompt);
+    if (result) {
+      const updatedNode = { ...childNode, imageUrl: result.url, status: 'complete' as const };
       addNode(updatedNode);
     } else {
       const updatedNode = { ...childNode, status: 'error' as const };

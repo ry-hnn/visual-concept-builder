@@ -1,0 +1,54 @@
+.mode-selector {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mode-selector-button {
+  padding: 7px 16px;
+  border-radius: 16px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.55);
+  font-family: monospace;
+  font-size: 0.82em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.mode-selector-button:hover:not(:disabled) {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.mode-selector-button.active {
+  background: rgba(140, 100, 255, 0.25);
+  color: rgba(230, 220, 255, 0.95);
+}
+
+.mode-selector-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.light-mode .mode-selector {
+  border-color: rgba(0, 0, 0, 0.15);
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.light-mode .mode-selector-button {
+  color: rgba(0, 0, 0, 0.5);
+}
+
+.light-mode .mode-selector-button:hover:not(:disabled) {
+  color: rgba(0, 0, 0, 0.8);
+}
+
+.light-mode .mode-selector-button.active {
+  background: rgba(100, 60, 200, 0.15);
+  color: rgba(90, 50, 180, 0.95);
+}
