@@ -12,13 +12,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   return btoa(binary);
 }
 
-export async function compositePromoImage(
-  masterImageBlob: Blob,
-  templateKey: PromoTemplateKey,
-  title: string,
-  author: string,
-  tagline?: string
-): Promise<string> {
+export async function compositePromoImage(masterImageBlob: Blob, templateKey: PromoTemplateKey): Promise<string> {
   try {
     const arrayBuffer = await masterImageBlob.arrayBuffer();
     const masterImage = arrayBufferToBase64(arrayBuffer);
@@ -32,9 +26,6 @@ export async function compositePromoImage(
         masterImage,
         mediaType: masterImageBlob.type || 'image/jpeg',
         templateKey,
-        title,
-        author,
-        tagline,
       })
     });
 
