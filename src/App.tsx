@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useImageGeneration } from './hooks/useImageGeneration'
 import { LandingView } from './components/LandingView'
 import { WorkspaceView } from './components/WorkspaceView'
+import type { GenerationMode, PlatformPresetKey } from './constants/promoKit'
+import type { GenerateImageOptions } from './services/imageAPI'
 
 type ViewMode = 'landing' | 'workspace'
 
@@ -23,6 +25,9 @@ function App() {
   const [generatedImageUrl, setGeneratedImageUrl] = useState<string | null>(null)
   const [isDarkMode, setIsDarkMode] = useState(getInitialTheme)
   const [targetSize, setTargetSize] = useState<{ width: number; height: number } | undefined>()
+  const [mode, setMode] = useState<GenerationMode>('default')
+  const [presetKey, setPresetKey] = useState<PlatformPresetKey | undefined>()
+  const [masterCoverBlob, setMasterCoverBlob] = useState<Blob | null>(null)
   const { generate, isLoading, error } = useImageGeneration()
 
   const handleToggleTheme = () => {
@@ -33,12 +38,21 @@ function App() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (prompt.trim()) {
-      const imageUrl = await generate(prompt, targetSize)
-      if (imageUrl) {
-        setGeneratedImageUrl(imageUrl)
-        setView('workspace')
-      }
+    if (!prompt.trim()) return
+    if (mode === 'platform-preset' && !presetKey) return
+
+    const options: GenerateImageOptions =
+      mode === 'platform-preset'
+        ? { mode, presetKey }
+        : mode === 'book-cover'
+          ? { mode }
+          : { mode, ...(targetSize ?? {}) }
+
+    const result = await generate(prompt, options)
+    if (result) {
+      setGeneratedImageUrl(result.url)
+      setMasterCoverBlob(mode === 'book-cover' ? result.blob : null)
+      setView('workspace')
     }
   }
 
@@ -52,6 +66,9 @@ function App() {
     setPrompt('')
     setGeneratedImageUrl(null)
     setTargetSize(undefined)
+    setMode('default')
+    setPresetKey(undefined)
+    setMasterCoverBlob(null)
   }
 
   return (
@@ -66,6 +83,10 @@ function App() {
           isDarkMode={isDarkMode}
           onToggleTheme={handleToggleTheme}
           onStyleApplied={handleStyleApplied}
+          mode={mode}
+          onModeChange={setMode}
+          presetKey={presetKey}
+          onPresetKeyChange={setPresetKey}
         />
       ) : (
         <WorkspaceView
@@ -76,6 +97,7 @@ function App() {
           error={error}
           generatedImageUrl={generatedImageUrl}
           onNewConcept={handleNewConcept}
+          masterCoverBlob={masterCoverBlob}
         />
       )}
     </>

@@ -1,16 +1,62 @@
 import { defineConfig, loadEnv } from 'vite';
-import type { Plugin } from 'vite';
+import type { Plugin, Connect } from 'vite';
+import type { ServerResponse } from 'node:http';
 import react from '@vitejs/plugin-react';
 import Anthropic from '@anthropic-ai/sdk';
-import { fal } from '@fal-ai/client';
 
-const FLUX_PRO_MODEL = 'fal-ai/flux-pro/v1.1';
+async function readJsonBody(req: Connect.IncomingMessage): Promise<unknown> {
+  const buffers: Buffer[] = [];
+  for await (const chunk of req) buffers.push(chunk as Buffer);
+  const raw = Buffer.concat(buffers).toString();
+  return raw ? JSON.parse(raw) : {};
+}
+
+// Minimal Vercel-request/response-shaped adapter so the real api/*.ts
+// serverless handlers (generate-image, promo-kit/composite) can run
+// unmodified under the Vite dev server, instead of re-implementing their
+// mode branching / sharp pipeline a second time here — that logic is
+// complex enough now that hand-duplicating it would drift out of sync.
+function adaptResponse(res: ServerResponse) {
+  let statusCode = 200;
+  const adapted = {
+    setHeader(key: string, value: string) {
+      res.setHeader(key, value);
+      return adapted;
+    },
+    status(code: number) {
+      statusCode = code;
+      return adapted;
+    },
+    json(body: unknown) {
+      res.writeHead(statusCode, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(body));
+    },
+    send(body: Buffer | string) {
+      res.writeHead(statusCode);
+      res.end(body);
+    },
+    end() {
+      res.writeHead(statusCode);
+      res.end();
+    },
+  };
+  return adapted;
+}
 
 // API Server Plugin using Vite's plugin system
 const apiServerPlugin = (): Plugin => {
   return {
     name: 'image-api',
     configureServer(server) {
+      // Loaded once at server startup rather than per-request, since
+      // generate-image.ts configures the fal.ai client at module load time
+      // (the first dynamic import below), so FAL_KEY must already be on
+      // process.env before that happens.
+      const startupEnv = loadEnv(server.config.mode, process.cwd(), '');
+      if (startupEnv.FAL_KEY) process.env.FAL_KEY = startupEnv.FAL_KEY;
+      if (startupEnv.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = startupEnv.ANTHROPIC_API_KEY;
+      if (startupEnv.ALLOWED_ORIGIN) process.env.ALLOWED_ORIGIN = startupEnv.ALLOWED_ORIGIN;
+
       server.middlewares.use((req, res, next) => {
       const url = req.url || '';
 
@@ -119,64 +165,31 @@ Make the synthesis novel—not basic description. Output ONLY valid JSON (no mar
         })();
 
       } else if (req.method === 'POST' && url.startsWith('/api/generate-image')) {
-        const env = loadEnv(server.config.mode, process.cwd(), '');
-
         (async () => {
           try {
-            const buffers: Buffer[] = [];
-            for await (const chunk of req) buffers.push(chunk);
-            const { prompt, width, height } = JSON.parse(Buffer.concat(buffers).toString() || '{}');
-
-            if (!prompt) {
-              res.writeHead(400, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Prompt is required' }));
-              return;
-            }
-
-            const targetWidth = (width && height) ? width : 1024;
-            const targetHeight = (width && height) ? height : 1024;
-
-            if (!env.FAL_KEY) {
-              res.writeHead(503, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'FAL_KEY not configured' }));
-              return;
-            }
-            fal.config({ credentials: env.FAL_KEY });
-
-            const result = await fal.subscribe(FLUX_PRO_MODEL, {
-              input: {
-                prompt: prompt.trim(),
-                image_size: { width: targetWidth, height: targetHeight },
-                num_images: 1,
-                output_format: 'jpeg',
-              },
-            });
-
-            const imageUrl = result?.data?.images?.[0]?.url;
-            if (!imageUrl) {
-              console.error('[generate-image] fal.ai returned no image:', JSON.stringify(result?.data).slice(0, 500));
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Image generation failed. Please try again.' }));
-              return;
-            }
-
-            const imageResponse = await fetch(imageUrl);
-
-            if (!imageResponse.ok) {
-              console.error(
-                `[generate-image] Failed to fetch fal.ai output ${imageResponse.status} ${imageResponse.statusText} — url=${imageUrl}`
-              );
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Image generation failed. Please try again.' }));
-              return;
-            }
-
-            const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
-            const arrayBuffer = await imageResponse.arrayBuffer();
-            res.writeHead(200, { 'Content-Type': contentType });
-            res.end(Buffer.from(arrayBuffer));
+            const body = await readJsonBody(req);
+            const { default: handler } = await import('./api/generate-image.ts');
+            await handler(
+              { method: req.method, headers: req.headers, body } as never,
+              adaptResponse(res) as never
+            );
           } catch (error) {
-            console.error('API Error:', error);
+            console.error('[generate-image] dev proxy error:', error);
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }));
+          }
+        })();
+      } else if (req.method === 'POST' && url.startsWith('/api/promo-kit/composite')) {
+        (async () => {
+          try {
+            const body = await readJsonBody(req);
+            const { default: handler } = await import('./api/promo-kit/composite.ts');
+            await handler(
+              { method: req.method, headers: req.headers, body } as never,
+              adaptResponse(res) as never
+            );
+          } catch (error) {
+            console.error('[promo-kit/composite] dev proxy error:', error);
             res.writeHead(500, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }));
           }

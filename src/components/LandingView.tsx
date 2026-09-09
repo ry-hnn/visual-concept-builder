@@ -2,6 +2,9 @@ import React, { useRef, useState } from 'react';
 import './LandingView.css';
 import { PromptTips } from './PromptTips';
 import { StyleExtractor } from './StyleExtractor';
+import { ModeSelector } from './ModeSelector';
+import { PlatformPresetSelect } from './PlatformPresetSelect';
+import type { GenerationMode, PlatformPresetKey } from '../constants/promoKit';
 
 interface LandingViewProps {
   prompt: string;
@@ -12,6 +15,10 @@ interface LandingViewProps {
   isDarkMode: boolean;
   onToggleTheme: () => void;
   onStyleApplied: (prompt: string, size: { width: number; height: number }) => void;
+  mode: GenerationMode;
+  onModeChange: (mode: GenerationMode) => void;
+  presetKey: PlatformPresetKey | undefined;
+  onPresetKeyChange: (key: PlatformPresetKey) => void;
 }
 
 export const LandingView: React.FC<LandingViewProps> = ({
@@ -23,6 +30,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
   isDarkMode,
   onToggleTheme,
   onStyleApplied,
+  mode,
+  onModeChange,
+  presetKey,
+  onPresetKeyChange,
 }) => {
   const [showStyleDNA, setShowStyleDNA] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -59,6 +70,13 @@ export const LandingView: React.FC<LandingViewProps> = ({
       <button className="theme-toggle" onClick={onToggleTheme} title="Toggle dark/light mode" />
       <div className="landing-content">
         <h1 className="landing-title">INNOVATE</h1>
+
+        <ModeSelector mode={mode} onChange={onModeChange} disabled={isLoading} />
+
+        {mode === 'platform-preset' && (
+          <PlatformPresetSelect value={presetKey} onChange={onPresetKeyChange} disabled={isLoading} />
+        )}
+
         <form onSubmit={onGenerate} className="landing-form">
           <textarea
             ref={textareaRef}
@@ -70,7 +88,11 @@ export const LandingView: React.FC<LandingViewProps> = ({
             className={`landing-input ${activeStyleLabel ? 'style-active-input' : ''}`}
             autoFocus
           />
-          <button type="submit" disabled={isLoading} className="landing-button">
+          <button
+            type="submit"
+            disabled={isLoading || (mode === 'platform-preset' && !presetKey)}
+            className="landing-button"
+          >
             {isLoading ? 'Generating...' : 'Generate'}
           </button>
         </form>

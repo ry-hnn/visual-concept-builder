@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { fal, ApiError } from '@fal-ai/client';
+import sharp from 'sharp';
 
 fal.config({ credentials: process.env.FAL_KEY });
 
@@ -18,10 +19,48 @@ export const FLUX_SCHNELL_CONFIG = {
   },
 } as const;
 
+// flux-pro/v1.1 silently clamps custom image_size requests to its own grid
+// instead of erroring — confirmed empirically against the live API: max side
+// ~1440px, both dimensions snapped to multiples of 32 (e.g. a request for
+// 1600x2560 came back as 1440x1440; 1000x1600 came back as 992x1440). So for
+// any target outside that safe zone (Book Cover, most Platform Presets), we
+// request the largest aspect-matched size fal.ai will honor exactly, then
+// use sharp to resize up to the real target. Default mode's sizes (1024x1024
+// and the existing style-extraction presets) already fall inside this safe
+// zone, so it's untouched.
+const FAL_SAFE_MAX_SIDE = 1440;
+const FAL_SAFE_GRID = 32;
+
+function computeSafeNativeSize(targetWidth: number, targetHeight: number): { width: number; height: number } {
+  const scale = Math.min(1, FAL_SAFE_MAX_SIDE / targetWidth, FAL_SAFE_MAX_SIDE / targetHeight);
+  const snap = (n: number) => Math.max(FAL_SAFE_GRID, Math.floor((n * scale) / FAL_SAFE_GRID) * FAL_SAFE_GRID);
+  return { width: snap(targetWidth), height: snap(targetHeight) };
+}
+
+// KDP ideal ebook cover size (5:8). fal.ai cannot produce this natively (see
+// above), so this is always reached via the safe-size + sharp-upscale path.
+const BOOK_COVER_SIZE = { width: 1600, height: 2560 };
+
+export const PLATFORM_PRESETS = {
+  'instagram-post-square': { label: 'Instagram Post (Square)', width: 1080, height: 1080 },
+  'instagram-post-portrait': { label: 'Instagram Post (Portrait)', width: 1080, height: 1350 },
+  'instagram-story-reel': { label: 'Instagram Story/Reel', width: 1080, height: 1920 },
+  'facebook-post': { label: 'Facebook Post', width: 1200, height: 630 },
+  'linkedin-post': { label: 'LinkedIn Post', width: 1200, height: 627 },
+  tiktok: { label: 'TikTok', width: 1080, height: 1920 },
+  'youtube-thumbnail': { label: 'YouTube Thumbnail', width: 1280, height: 720 },
+  'amazon-ad-banner': { label: 'Amazon Ad Banner', width: 970, height: 250 },
+  'twitter-post': { label: 'X/Twitter Post', width: 1600, height: 900 },
+} as const;
+
+type PlatformPresetKey = keyof typeof PLATFORM_PRESETS;
+type GenerationMode = 'default' | 'book-cover' | 'platform-preset';
+
 // ─── Rate Limiter (in-memory, per-instance) ───────────────────────────────────
 // Daily cap per IP to bound fal.ai spend. Resets on a rolling 24h window per IP,
 // not a shared clock boundary — an IP that generates at 11pm gets a new window
-// starting from that request, not at midnight.
+// starting from that request, not at midnight. Covers every mode below since
+// they all share this one fal.ai-calling endpoint.
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 const RATE_LIMIT = 8;
 const RATE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -83,7 +122,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Input validation
-  const { prompt, width, height } = req.body || {};
+  const { prompt, width, height, mode: rawMode, presetKey } = req.body || {};
   if (!prompt || typeof prompt !== 'string') {
     return res.status(400).json({ error: 'Prompt is required' });
   }
@@ -97,27 +136,48 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // Optional size validation
-  let targetWidth = 1024;
-  let targetHeight = 1024;
-  if (width !== undefined || height !== undefined) {
-    const w = Number(width);
-    const h = Number(height);
-    if (!Number.isInteger(w) || !Number.isInteger(h) || w < 256 || h < 256 || w > 1536 || h > 1536 || w % 8 !== 0 || h % 8 !== 0) {
-      return res.status(400).json({ error: 'Invalid size. Width and height must be integers between 256–1536 and multiples of 8.' });
+  const mode: GenerationMode = rawMode === 'book-cover' || rawMode === 'platform-preset' ? rawMode : 'default';
+
+  // Resolve the target output size per mode.
+  let targetWidth: number;
+  let targetHeight: number;
+
+  if (mode === 'book-cover') {
+    targetWidth = BOOK_COVER_SIZE.width;
+    targetHeight = BOOK_COVER_SIZE.height;
+  } else if (mode === 'platform-preset') {
+    if (typeof presetKey !== 'string' || !(presetKey in PLATFORM_PRESETS)) {
+      return res.status(400).json({ error: 'Invalid or missing platform preset' });
     }
-    targetWidth = w;
-    targetHeight = h;
+    const preset = PLATFORM_PRESETS[presetKey as PlatformPresetKey];
+    targetWidth = preset.width;
+    targetHeight = preset.height;
+  } else {
+    // Default mode — existing behavior, unchanged.
+    targetWidth = 1024;
+    targetHeight = 1024;
+    if (width !== undefined || height !== undefined) {
+      const w = Number(width);
+      const h = Number(height);
+      if (!Number.isInteger(w) || !Number.isInteger(h) || w < 256 || h < 256 || w > 1536 || h > 1536 || w % 8 !== 0 || h % 8 !== 0) {
+        return res.status(400).json({ error: 'Invalid size. Width and height must be integers between 256–1536 and multiples of 8.' });
+      }
+      targetWidth = w;
+      targetHeight = h;
+    }
   }
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
+    const needsUpscale = mode !== 'default';
+    const requestSize = needsUpscale ? computeSafeNativeSize(targetWidth, targetHeight) : { width: targetWidth, height: targetHeight };
+
     const result = await fal.subscribe(FLUX_PRO_MODEL, {
       input: {
         prompt: trimmedPrompt,
-        image_size: { width: targetWidth, height: targetHeight },
+        image_size: requestSize,
         num_images: 1,
         output_format: 'jpeg',
       },
@@ -142,14 +202,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(502).json({ error: 'Image generation failed. Please try again.' });
     }
 
-    const arrayBuffer = await imageResponse.arrayBuffer();
-    const contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+    let outputBuffer = Buffer.from(await imageResponse.arrayBuffer());
+    let contentType = imageResponse.headers.get('content-type') || 'image/jpeg';
+
+    if (needsUpscale) {
+      outputBuffer = await sharp(outputBuffer)
+        .resize(targetWidth, targetHeight, { fit: 'fill' })
+        .jpeg({ quality: 92 })
+        .toBuffer();
+      contentType = 'image/jpeg';
+    }
 
     return res
       .status(200)
       .setHeader('Content-Type', contentType)
       .setHeader('Cache-Control', 'private, max-age=3600')
-      .send(Buffer.from(arrayBuffer));
+      .send(outputBuffer);
   } catch (error) {
     clearTimeout(timeout);
 

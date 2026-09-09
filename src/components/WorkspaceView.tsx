@@ -1,5 +1,6 @@
 import React from 'react';
 import { Header } from './Header';
+import { PromoKitPicker } from './PromoKitPicker';
 import './WorkspaceView.css';
 
 interface WorkspaceViewProps {
@@ -10,6 +11,7 @@ interface WorkspaceViewProps {
   error: string | null;
   generatedImageUrl: string | null;
   onNewConcept?: () => void;
+  masterCoverBlob: Blob | null;
 }
 
 export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
@@ -20,6 +22,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
   error,
   generatedImageUrl,
   onNewConcept,
+  masterCoverBlob,
 }) => {
   return (
     <div className="workspace-view">
@@ -46,6 +49,7 @@ export const WorkspaceView: React.FC<WorkspaceViewProps> = ({
             <p>Generating your image...</p>
           </div>
         )}
+        {masterCoverBlob && <PromoKitPicker masterImageBlob={masterCoverBlob} />}
       </main>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { generateImage } from '../services/imageAPI';
+import type { GenerateImageOptions, GenerateImageResult } from '../services/imageAPI';
 
 export const useImageGeneration = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -7,13 +8,13 @@ export const useImageGeneration = () => {
 
   const generate = async (
     prompt: string,
-    size?: { width: number; height: number }
-  ): Promise<string | null> => {
+    options?: GenerateImageOptions
+  ): Promise<GenerateImageResult | null> => {
     setIsLoading(true);
     setError(null);
     try {
-      const imageUrl = await generateImage(prompt, size);
-      return imageUrl;
+      const result = await generateImage(prompt, options);
+      return result;
     } catch (err) {
       console.error('Image generation error:', err);
       setError(err instanceof Error ? err.message : 'An error occurred');
